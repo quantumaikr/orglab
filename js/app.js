@@ -1,6 +1,7 @@
 import { World, gpuBlock, THREE, COND_COLORS, DEPT_COLORS, STRUCT_COLORS } from "./world3d.js";
 import { Humans, officeLights, floorPlane, desk, chair, plant, roundTable, partition, serverRack, whiteboard, cameraRig, bookshelf, sofa, paperStack, bake, bulletinBoard, waterCooler, printer } from "./office.js";
 import { renderResults, esc, md } from "./results.js";
+import { renderArena } from "./arena.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -81,7 +82,7 @@ function go(ch) {
   staff.setVisible(false);
   setLook(ch === "act1" || ch === "act2" || ch === "lab");
   if (labCrowds) labCrowds.forEach((c) => c.setVisible(false));
-  ({ prologue: enterPrologue, act1: enterAct1, act2: enterAct2, lab: enterLab, stars: enterStars, results: enterResults, engine: enterEngine })[ch]();
+  ({ prologue: enterPrologue, act1: enterAct1, act2: enterAct2, lab: enterLab, arena: enterArena, stars: enterStars, results: enterResults, engine: enterEngine })[ch]();
 }
 
 function wireUI() {
@@ -941,6 +942,16 @@ function enterStars() {
     tip.style.left = Math.min(innerWidth - 340, x + 16) + "px";
     tip.style.top = Math.min(innerHeight - 160, y + 16) + "px";
   };
+}
+
+let ARENA = null;
+async function enterArena() {
+  enterResults();
+  if (!ARENA) {
+    try { ARENA = await (await fetch("data/arena.json", { cache: "no-store" })).json(); }
+    catch (e) { $("#arenaSheet").innerHTML = "<p>아레나 데이터가 아직 없습니다.</p>"; return; }
+  }
+  renderArena($("#arenaSheet"), ARENA);
 }
 
 function enterResults() {
