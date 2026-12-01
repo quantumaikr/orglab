@@ -1,5 +1,5 @@
 import { World, gpuBlock, THREE, COND_COLORS, DEPT_COLORS, STRUCT_COLORS } from "./world3d.js";
-import { Humans, officeLights, floorPlane, desk, chair, plant, roundTable, partition, serverRack, whiteboard, cameraRig, bookshelf, sofa, paperStack } from "./office.js";
+import { Humans, officeLights, floorPlane, desk, chair, plant, roundTable, partition, serverRack, whiteboard, cameraRig, bookshelf, sofa, paperStack, bake, bulletinBoard, waterCooler, printer } from "./office.js";
 import { renderResults, esc, md } from "./results.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -79,8 +79,9 @@ function go(ch) {
   for (const k in G) G[k].visible = false;
   crowd.setVisible(false);
   staff.setVisible(false);
-  setLook(ch === "act1" || ch === "act2");
-  ({ prologue: enterPrologue, act1: enterAct1, act2: enterAct2, stars: enterStars, results: enterResults, engine: enterEngine })[ch]();
+  setLook(ch === "act1" || ch === "act2" || ch === "lab");
+  if (labCrowds) labCrowds.forEach((c) => c.setVisible(false));
+  ({ prologue: enterPrologue, act1: enterAct1, act2: enterAct2, lab: enterLab, stars: enterStars, results: enterResults, engine: enterEngine })[ch]();
 }
 
 function wireUI() {
@@ -180,9 +181,42 @@ function buildAct1() {
     rug.rotation.x = -Math.PI / 2; rug.position.set(x, 0.01, 0); rug.receiveShadow = true;
     g.add(rug);
   });
+  // office life: water coolers and printers by the aisles, a proposal board facing the lounge
+  G.spots = [];
+  for (const [x, z, kind] of [[-15, -13.2, "c"], [15, 13.2, "c"], [15, -13.2, "p"], [-15, 13.2, "p"], [-42, 0, "c"], [42, 0, "p"]]) {
+    const o = kind === "c" ? waterCooler() : printer();
+    o.position.set(x, 0, z); g.add(o);
+    G.spots.push(V3(x + (x > 0 ? -0.9 : 0.9) * (Math.abs(x) > 30 ? 1 : 0), 0, z + (Math.abs(x) > 30 ? 0 : z > 0 ? -0.9 : 0.9)));
+  }
+  G.board = bulletinBoard("한빛 제안 게시판");
+  G.board.position.set(0, 0, -11.4);
+  g.add(G.board);
+  console.log("act1 baked", bake(g));
   G.trust = new THREE.Group(); g.add(G.trust);
   crowd = new Humans(W, D.people);
-  D.people.forEach((p) => crowd.place(crowd.idx[p.id], p._home, p._face, true));
+  D.people.forEach((p) => { crowd.place(crowd.idx[p.id], p._home, p._face, true); crowd.setPose(crowd.idx[p.id], "type"); });
+  // ambient life: a few people get up for water / the printer and come back
+  let nextAmbient = 0;
+  W.updaters.push((t) => {
+    if (chapter !== "act1" || t < nextAmbient) return;
+    nextAmbient = t + 1.2;
+    const walkers = crowd.people.filter((_, i) => crowd.busy(i)).length;
+    if (walkers > 8) return;
+    for (let tries = 0; tries < 6; tries++) {
+      const i = Math.floor(Math.random() * crowd.people.length), p = crowd.people[i];
+      if (crowd.busy(i) || crowd.pos[i].distanceTo(p._home) > 0.3 || meetingIds.has(p.id)) continue;
+      const spot = G.spots.reduce((a, b) => (b.distanceTo(p._home) < a.distanceTo(p._home) ? b : a));
+      const aisle = (v) => V3(v.x, 0, deptZone(p.dept).top ? -16.5 : 16.5);
+      crowd.setPose(i, "idle");
+      crowd.moveVia(i, [aisle(p._home), V3(spot.x, 0, aisle(p._home).z), spot], 1.5, 0, undefined, false);
+      setTimeout(() => {
+        if (meetingIds.has(p.id)) return;
+        crowd.moveVia(i, [V3(spot.x, 0, aisle(p._home).z), aisle(p._home), p._home], 1.5, 0, p._face, true);
+        setTimeout(() => crowd.setPose(i, "type"), 6000);
+      }, 7000 + Math.random() * 4000);
+      break;
+    }
+  });
   const st = D.stats && D.stats.cond;
   $("#condLegend").innerHTML = Object.entries(D.conditions).map(([k, c]) =>
     `<div class="lg"><i style="color:${COND_COLORS[k]};background:${COND_COLORS[k]}"></i><b>${c.label}</b>${c.desc}` +
@@ -192,17 +226,42 @@ function buildAct1() {
 }
 
 let formed = false;
+let meetingIds = new Set();
+// walk between a desk and the lounge along the aisle in front of the department zone
+function routeToSeat(p, seat) {
+  const top = deptZone(p.dept).top, az = top ? -16.5 : 16.5;
+  return [V3(p._home.x, 0, az), V3(seat.x, 0, Math.sign(az) * 9.2), seat];
+}
+function routeHome(p, from) {
+  const top = deptZone(p.dept).top, az = top ? -16.5 : 16.5;
+  return [V3(from.x, 0, Math.sign(az) * 9.2), V3(p._home.x, 0, az), p._home];
+}
+function sendToSeat(i, seat, face, delay = 0) {
+  const p = crowd.people[i];
+  crowd.setPose(i, "idle");
+  if (crowd.pos[i].distanceTo(seat) < 0.2) return;
+  const fromDesk = crowd.pos[i].distanceTo(p._home) < 0.5;
+  crowd.moveVia(i, fromDesk ? routeToSeat(p, seat) : [seat], 1.6, delay, face, true);
+}
+function sendHome(i, delay = 0) {
+  const p = crowd.people[i];
+  if (crowd.pos[i].distanceTo(p._home) < 0.2) { crowd.setPose(i, "type"); return; }
+  crowd.moveVia(i, routeHome(p, crowd.pos[i]), 1.6, delay, p._face, true);
+  setTimeout(() => !meetingIds.has(p.id) && crowd.setPose(i, "type"), 9000 + delay * 1000);
+}
+
 function formClubs(on) {
   formed = on;
   playToken++;
   W.clearLabels();
   G.trust.clear();
+  meetingIds = new Set(on ? D.groups.flatMap((g) => g.members) : []);
   D.groups.forEach((gr) => {
     const P = POD[gr.id];
     gr.members.forEach((pid, j) => {
-      const i = crowd.idx[pid], p = D.people[i];
-      if (on) crowd.moveTo(i, P.seats[j].pos, 2.5, Math.random() * 2, P.seats[j].face, true);
-      else crowd.moveTo(i, p._home, 2.5, Math.random() * 1.5, p._face, true);
+      const i = crowd.idx[pid];
+      if (on) sendToSeat(i, P.seats[j].pos, P.seats[j].face, Math.random() * 2.5);
+      else sendHome(i, Math.random() * 2);
     });
   });
   W.flyCamera(on ? [0, 50, 40] : [0, 58, 50], [0, 0, 2], 2.4);
@@ -249,11 +308,11 @@ async function openClub(gid, topicIdx = 0) {
   const meet = meets[topicIdx], topic = D.topics[topicIdx];
   const mems = gr.members.map((id) => D.people.find((p) => p.id === id));
   const present = new Set((meet.attendance || mems.map((m) => ({ pid: m.id, present: true }))).filter((a) => a.present).map((a) => a.pid));
-  // move people: present to the table, absent back to their desk
+  // move people: present to the table, absent back to their desk (they keep typing there)
   gr.members.forEach((pid, j) => {
     const i = crowd.idx[pid];
-    if (present.has(pid)) crowd.moveTo(i, P.seats[j].pos, 1.6, 0, P.seats[j].face, true);
-    else crowd.moveTo(i, D.people[i]._home, 1.6, 0, D.people[i]._face, true);
+    if (present.has(pid)) { meetingIds.add(pid); sendToSeat(i, P.seats[j].pos, P.seats[j].face); }
+    else { meetingIds.delete(pid); sendHome(i); }
   });
   const side = P.pos.x >= 0 ? 1 : -1;
   W.flyCamera([P.pos.x + 4.2 * side, 4.4, P.pos.z + 5.6], [P.pos.x, 1.0, P.pos.z], 1.8);
@@ -288,15 +347,23 @@ async function openClub(gid, topicIdx = 0) {
     if (my !== playToken) return;
     while (paused) { await sleep(150); if (my !== playToken) return; }
     const t = meet.turns[ti], i = crowd.idx[t.pid];
-    crowd.clearGlow(); crowd.setGlow(t.pid, 1);
+    crowd.clearGlow();
+    gr.members.forEach((pid) => present.has(pid) && crowd.setPose(pid, "idle"));
     $$(".mem", panel).forEach((e) => e.classList.toggle("talk", e.dataset.pid === t.pid));
     W.removeLabel(bubble); W.removeLabel(thought);
     const seat = crowd.pos[i];
     if (t.inner) {
+      if (t.suppressed) crowd.setPose(t.pid, "down");     // hesitates, looks down
       thought = W.label(`<div class="bw">${esc(t.name)}의 속마음${t.suppressed ? " · 말하지 않기로 함" : ""}</div>${esc(t.inner)}`, [seat.x, 2.7, seat.z], "thought" + (t.suppressed ? " held" : ""));
       await sleep((t.suppressed ? 2600 : 1500) / spd());
       if (my !== playToken) return;
     }
+    crowd.setPose(t.pid, "idle");
+    crowd.setGlow(t.pid, 1);
+    // listeners react: the person addressed nods when agreed with; one or two others nod along
+    if (t.react_to && ["동의", "보완"].includes(t.said_as)) crowd.setPose(t.react_to, "nod");
+    if (t.suppressed || t.said_as === "동의") gr.members.filter((pid) => present.has(pid) && pid !== t.pid).slice(0, 2).forEach((pid) => crowd.setPose(pid, "nod"));
+    if (t.suppressed) crowd.setPose(t.pid, "down");
     bubble = W.label(`<div class="bw">${esc(t.title)} ${esc(t.name)}</div>${esc(t.text)}`, [seat.x, 2.05, seat.z], "bubble" + (t.suppressed ? " press" : ""));
     const chips = [
       t.suppressed ? `<span class="chip warn">삼킴 · 발화 확률 ${Math.round((t.p_voice || 0) * 100)}%</span>` : t.p_voice != null ? `<span class="chip">발화 확률 ${Math.round(t.p_voice * 100)}% → 말함</span>` : "",
@@ -321,7 +388,20 @@ async function openClub(gid, topicIdx = 0) {
   if (meet.safety_end != null) $("#a1Gauge").innerHTML = gauge(meet.safety_end);
   const pr = meet.proposal;
   const avg = (a) => (a && a.length ? (a.reduce((x, y) => x + y.score, 0) / a.length).toFixed(2) : "–");
-  if (pr.submit) W.fly([P.pos.x, 1.2, P.pos.z], [P.pos.x, 9, P.pos.z], "#0ea5e9", 1.4, 1.4, 1);
+  gr.members.forEach((pid) => present.has(pid) && crowd.setPose(pid, "idle"));
+  if (pr.submit && crowd.idx[pr.leader] !== undefined) {
+    // the leader walks to the proposal board with the printed proposal, pins it, and comes back
+    const li = crowd.idx[pr.leader], back = crowd.pos[li].clone(), bf = crowd.face[li];
+    const spot = V3(G.board.position.x + (Math.random() - 0.5) * 1.6, 0, G.board.position.z + 1.0);
+    crowd.setCarry(li, true);
+    crowd.moveVia(li, [V3(back.x, 0, Math.min(back.z, -8.6)), V3(spot.x, 0, -8.6), spot], 1.2, 0.3, Math.PI, false);
+    setTimeout(() => {
+      if (my !== playToken) return;
+      crowd.setCarry(li, false); crowd.setPose(li, "raise");
+      G.board.userData.addNote(COND_COLORS[gr.cond]);
+      setTimeout(() => { crowd.setPose(li, "idle"); crowd.moveVia(li, [V3(spot.x, 0, -8.6), V3(back.x, 0, Math.min(back.z, -8.6)), back], 1.2, 0, bf, true); }, 1400);
+    }, 6500);
+  }
   log.insertAdjacentHTML("beforeend", pr.submit ? `
     <div class="prop"><span class="chip model">${MODEL_NAME[pr.model] || ""} · 동아리 대표 작성</span><h4 style="margin-top:8px">${esc(pr.title)}</h4>
       <div style="font-size:12.5px;color:var(--tx2);line-height:1.6">${esc(pr.summary)}</div>
@@ -339,7 +419,9 @@ async function openClub(gid, topicIdx = 0) {
   if (my === playToken && topicIdx < D.topics.length - 1) openClub(gid, topicIdx + 1);
 }
 window.__openFirst = () => openClub(D.groups[0].id);
-window.__settle = () => { crowd.settle(); staff.settle(); W.tweens.forEach((t) => (t.t0 = -999)); };
+window.__settle = () => { crowd.settle(); staff.settle(); (labCrowds || []).forEach((c) => c.settle()); W.tweens.forEach((t) => (t.t0 = -999)); };
+window.__playLab = () => playLab(0);
+window.__info = () => { const i = W.renderer.info; let meshes = 0; W.scene.traverseVisible((o) => o.isMesh && meshes++); return { calls: i.render.calls, tris: i.render.triangles, meshes, geometries: i.memory.geometries, dpr: W.renderer.getPixelRatio(), fps: W.fps }; };
 
 function cardName(k) {
   return { H: "주택관리", C: "건설기술", F: "시설안전", U: "도시재생", M: "경영지원", D: "디지털", V: "고참 경험", Y: "청년 감각" }[k] || k;
@@ -387,6 +469,7 @@ function buildAct2() {
   // CEO / PM seats at the table
   NODE.ceo = V3(0, 1.3, -2.1);
   NODE.pm = V3(0, 1.3, 2.1);
+  console.log("act2 baked", bake(g));
   G.links = new THREE.Group(); g.add(G.links);
   G.queue = new THREE.Group(); g.add(G.queue);
   const teams = Object.keys(D.teams);
@@ -446,6 +529,8 @@ function layoutStruct() {
     staff.moveTo(staff.idx[t + "2"], isC ? V3(x + 1, -9, z) : V3(x + 1, 0, z + 0.9), 1.4, 0, Math.PI, true);
   }
   ["g1", "g2", "g3", "g4"].forEach((id, k) => { const [p, f] = tableSeat(k, 4); staff.moveTo(staff.idx[id], isC ? p : V3(p.x, -9, p.z), 1.4, 0, f, true); });
+  for (const t of teams) { staff.setPose(t, "type"); staff.setPose(t + "2", "type"); }
+  D.clients.forEach((c) => { const v = NODE["client_" + c.id], ci = staff.idx["cl_" + c.id]; staff.setCarry(ci, false); staff.moveTo(ci, V3(v.x, 0, v.z), 1, 0, Math.PI, false); });
   const cl = NODE["client_" + C2];
   if (S2 === "A") { teams.forEach((t) => link(NODE[t], NODE.ceo, STRUCT_COLORS.A, 0.55, 1.2)); link(NODE.ceo, cl, "#b45309", 0.7, 1.5); }
   else if (S2 === "B") { teams.forEach((t) => { link(NODE[t], NODE.pm, D.teams[t].color, 0.6, 1.1); link(NODE[t], cl, D.teams[t].color, 0.3, 0.7); }); link(NODE.pm, cl, "#0284c7", 0.75, 1.5); }
@@ -528,7 +613,16 @@ async function playProject() {
     $("#a2Meta").textContent = `${D.structures[S2].name} · ${i + 1}/${p.events.length}`;
     let html = "", wait = 2600;
     const mtag = e.model ? `<span class="chip model">${MODEL_NAME[e.model] || e.model}${e.tps ? " · " + e.tps + " tok/s" : ""}</span>` : "";
-    if (e.t === "kickoff") { W.fly(cl.toArray(), NODE.center.toArray(), "#334155", 1.6, 1.4, 3); html = `<div class="who"><b>고객 브리핑</b></div>${esc(e.text)}`; }
+    if (e.t === "kickoff") {
+      // the client walks in from reception and briefs at the table
+      const ci = staff.idx["cl_" + C2];
+      staff.setCarry(ci, true);
+      staff.moveVia(ci, [V3(cl.x, 0, 7), V3(0.9, 0, 4.2)], 1.5, 0, Math.PI, false);
+      setTimeout(() => { staff.setCarry(ci, false); staff.setGlow("cl_" + C2, 1); }, 4200);
+      setTimeout(() => staff.setGlow("cl_" + C2, 0), 9000);
+      html = `<div class="who"><b>고객 브리핑</b></div>${esc(e.text)}`;
+      wait = 6500;
+    }
     else if (e.t === "qa") {
       const from = e.who === "대표" ? NODE.ceo : e.who === "PM" ? NODE.pm : e.who === "팀 리더" ? NODE.center : teamNode(e.who);
       W.fly(from.toArray(), cl.toArray(), "#0ea5e9", 1.3, 0.9, 3);
@@ -536,6 +630,15 @@ async function playProject() {
       html = `<div class="who"><b>${esc(e.who)} → 고객</b>${mtag}</div><b style="color:var(--tx)">Q.</b> ${esc(e.q)}<br><b style="color:#f0abfc">A.</b> ${esc(e.a)}`;
       wait = 5200;
     } else if (e.t === "plan") {
+      if (S2 !== "C" && staff.idx[e.who] !== undefined && ROOM[e.who]) {
+        // the team lead stands up, carries the plan to the integrator, then goes back to the team room
+        const si = staff.idx[e.who], home = staff.pos[si].clone(), hf = staff.face[si];
+        const dir = V3(home.x, 0, home.z).normalize(), drop = dir.multiplyScalar(3.6);
+        staff.setCarry(si, true);
+        staff.moveVia(si, [drop], 1.4, 0, Math.atan2(-drop.x, -drop.z), false);
+        setTimeout(() => { staff.setCarry(si, false); staff.setPose(si, "raise"); setTimeout(() => staff.setPose(si, "idle"), 900); }, 3000);
+        setTimeout(() => staff.moveVia(si, [home], 1.4, 0, hf, true), 4300);
+      }
       W.fly(teamNode(e.who).toArray(), integ.toArray(), "#7c3aed", 1.2, 0.9, 2);
       html = `<div class="who"><b>${esc(D.teams[e.who] ? D.teams[e.who].name : e.who)} 실행안</b>${mtag}</div>${esc(e.text).replace(/\n/g, "<br>")}`;
       wait = 3600;
@@ -551,7 +654,12 @@ async function playProject() {
     } else if (e.t === "review") { W.fly(NODE.domain.toArray(), NODE.pm.toArray(), "#db2777", 1.2, 1, 2); html = `<div class="who"><b>도메인 자문 검토</b>${mtag}</div>${esc(e.text)}`; wait = 3800; }
     else if (e.t === "draft" || e.t === "final") {
       W.fly(integ.toArray(), cl.toArray(), e.t === "final" ? "#16a34a" : "#0ea5e9", 1.8, e.t === "final" ? 1.8 : 1.3, 4);
-      if (e.t === "final") setTimeout(() => W.burst(cl, "#16a34a", 60, 1.6), 1800);
+      if (e.t === "final") {
+        setTimeout(() => W.burst(cl, "#16a34a", 60, 1.6), 1800);
+        const ci = staff.idx["cl_" + C2];
+        setTimeout(() => { staff.setCarry(ci, true); staff.moveVia(ci, [V3(cl.x, 0, 7), V3(cl.x, 0, cl.z)], 1.5, 0, Math.PI, false); }, 2500);
+        setTimeout(() => staff.setCarry(ci, false), 8000);
+      }
       html = `<div class="who"><b>${e.t === "final" ? "최종 제안" : "초안"} · ${esc(e.who)}</b>${mtag}</div><div style="white-space:pre-wrap;font-size:12.5px">${esc(e.text)}</div>`;
       wait = 6000;
     } else if (e.t === "feedback") {
@@ -569,6 +677,200 @@ async function playProject() {
     ${Object.entries(c.hidden).map(([k, v]) => `<p style="font-size:12px;margin:6px 0"><span class="chip ${p.covered && p.covered.includes(k) ? "gold" : p.revealed && p.revealed.includes(k) ? "" : "warn"}">${p.covered && p.covered.includes(k) ? "반영" : p.revealed && p.revealed.includes(k) ? "들었지만 미반영" : "모름"}</span> ${esc(v)}</p>`).join("")}
     ${(p.expert || []).map((e) => `<p style="font-size:12px;margin:8px 0 0"><b>${esc(e.lens)} ${e.score}/5</b> ${esc(e.reason)}</p>`).join("")}</div>`);
   L.lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+// ------------------------------------------------------------------ policy lab (same club, two rule sets, side by side)
+let LAB = null, labCrowds = null, ARM = "anon", LABG = null, SUBG = "all";
+const LAB_T = { L: V3(-3.1, 0, 0), R: V3(3.1, 0, 0) };
+const seatAt = (c, j, n = 6) => { const a = (j / n) * Math.PI * 2 + Math.PI / 2; return [V3(c.x + Math.cos(a) * 1.5, 0, c.z + Math.sin(a) * 1.5), -a - Math.PI / 2 + Math.PI]; };
+
+async function enterLab() {
+  if (!LAB) {
+    try { LAB = await (await fetch("data/lab.json", { cache: "no-store" })).json(); }
+    catch (e) { $("#labDetail").innerHTML = `<div class="empty">정책 실험 데이터가 아직 없습니다.</div>`; return; }
+    buildLab();
+  }
+  if (chapter !== "lab") return;
+  G.lab.visible = true;
+  labCrowds.forEach((c) => c.setVisible(true));
+  W.flyCamera([0, 8.2, 9.8], [0, 0.8, 0.4], 2);
+  labLabels();
+  showEffects();
+}
+
+function buildLab() {
+  const g = (G.lab = new THREE.Group());
+  W.scene.add(g);
+  g.add(floorPlane(40, 30));
+  for (const [k, c] of Object.entries(LAB_T)) {
+    const tb = roundTable(1.05, "#c8a27a", k === "L" ? "#94a3b8" : "#22c55e");
+    tb.position.copy(c); g.add(tb);
+    for (let j = 0; j < 6; j++) { const [p, f] = seatAt(c, j); const ch = chair("#7c6f64"); ch.position.copy(p).add(V3(Math.cos((j / 6) * Math.PI * 2 + Math.PI / 2) * 0.05, 0, 0)); ch.rotation.y = f + Math.PI; g.add(ch); }
+  }
+  const div = partition(9, 1.4); div.rotation.y = Math.PI / 2; div.position.set(0, 0, -1.5); g.add(div);
+  for (const x of [-9, 9]) { const pl = plant(1.4); pl.position.set(x, 0, -3); g.add(pl); }
+  bake(g);
+  const mk = (side) => new Humans(W, Array.from({ length: 6 }, (_, j) => ({ id: side + j, color: "#999", gender: j % 2 ? "여" : "남", age: 40 })));
+  labCrowds = [mk("L"), mk("R")];
+  labCrowds.forEach((c) => c.setVisible(false));
+  $("#armSeg").innerHTML = Object.entries(LAB.meta.arms).filter(([k]) => k !== "base").map(([k, a]) => `<button data-a="${k}">${a.name}</button>`).join("");
+  $$("#armSeg button").forEach((b) => (b.onclick = () => { ARM = b.dataset.a; playToken++; markArm(); labLabels(); showEffects(); }));
+  $("#labClub").innerHTML = LAB.groups.map((g2) => `<option value="${g2.id}">${esc(g2.name || g2.id)} · ${D.conditions[g2.cond].label} ${D.conditions[g2.cond].desc}</option>`).join("");
+  LABG = LAB.groups.find((g2) => D.conditions[g2.cond].v === "high").id;
+  $("#labClub").value = LABG;
+  $("#labClub").onchange = (e) => { LABG = e.target.value; playToken++; seatLab(0); };
+  $("#labPlay").onclick = () => playLab(0);
+  markArm();
+  seatLab(0);
+}
+
+function markArm() {
+  $$("#armSeg button").forEach((b) => b.classList.toggle("on", b.dataset.a === ARM));
+  $("#armDesc").textContent = LAB.meta.arms[ARM].desc;
+}
+
+function labLabels() {
+  W.clearLabels();
+  W.label("기준안", [LAB_T.L.x, 2.9, LAB_T.L.z - 1.6], "l3 big light");
+  W.label(LAB.meta.arms[ARM].name, [LAB_T.R.x, 2.9, LAB_T.R.z - 1.6], "l3 big light");
+}
+
+function labMeet(arm, mi) { return LAB.meetings.filter((m) => m.arm === arm && m.group === LABG)[mi]; }
+
+function seatLab(mi) {
+  const gr = LAB.groups.find((x) => x.id === LABG);
+  const pm = Object.fromEntries(LAB.people.map((p) => [p.id, p]));
+  const att = new Set((labMeet("base", mi).attendance || []).filter((a) => a.present).map((a) => a.pid));
+  [["L", 0], ["R", 1]].forEach(([k, ci]) => {
+    gr.members.forEach((pid, j) => {
+      const c = labCrowds[ci], [p, f] = seatAt(LAB_T[k], j);
+      c.recolor(j, DEPT_COLORS[pm[pid].dept]);
+      c.place(j, att.has(pid) ? p : V3(p.x, -9, p.z), f, true);
+    });
+  });
+}
+
+function fx(v, k) { return k === "suppression" ? (v * 100).toFixed(0) + "%p" : k === "safety_end" ? v.toFixed(2) : v.toFixed(2); }
+
+function forest(eff, k, label) {
+  const arms = Object.keys(LAB.meta.arms).filter((a) => a !== "base");
+  const vals = arms.flatMap((a) => eff[a][SUBG][k].slice(0, 3));
+  const m = Math.max(...vals.map(Math.abs), 1e-6) * 1.15, W2 = 360, L = 118, rh = 26;
+  const x = (v) => L + ((v + m) / (2 * m)) * (W2 - L - 10);
+  let s = `<svg class="chart" viewBox="0 0 ${W2} ${arms.length * rh + 24}"><line x1="${x(0)}" x2="${x(0)}" y1="0" y2="${arms.length * rh}" stroke="#ffffff40" stroke-dasharray="3 3"/>`;
+  arms.forEach((a, i) => {
+    const [d, lo, hi] = eff[a][SUBG][k];
+    const good = k === "suppression" ? hi < 0 : lo > 0, bad = k === "suppression" ? lo > 0 : hi < 0;
+    const col = good ? "#34d399" : bad ? "#fb7185" : "#a7b0cc";
+    const y = i * rh + 13;
+    s += `<text x="0" y="${y + 4}" fill="${a === ARM ? "#e8ecf8" : "#a7b0cc"}" font-size="11.5" font-weight="${a === ARM ? 700 : 400}">${esc(LAB.meta.arms[a].name)}</text>
+      <line x1="${x(lo)}" x2="${x(hi)}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="2"/><circle cx="${x(d)}" cy="${y}" r="5" fill="${col}"/>
+      <text x="${W2}" y="${y + 4}" fill="${col}" font-size="11" text-anchor="end">${d > 0 ? "+" : ""}${fx(d, k)}</text>`;
+  });
+  return `<div style="margin-top:10px"><div style="font-size:12.5px;color:var(--tx)">${label}</div>${s}</svg></div>`;
+}
+
+function heat(sw) {
+  const all = sw.grid.flat(), lo = Math.min(...all), hi = Math.max(...all);
+  const col = (v) => { const t = (v - lo) / (hi - lo || 1); return `hsl(${140 - t * 140}, 70%, ${70 - t * 15}%)`; };
+  return `<table class="t heat"><tr><th>위임 \\ 대표 시간</th>${sw.hours.map((h) => `<th>${h}h/일</th>`).join("")}</tr>` +
+    sw.grid.map((r, i) => `<tr><td style="color:var(--tx2) !important;font-weight:400">${Math.round(sw.deleg[i] * 100)}%</td>${r.map((v) => `<td style="background:${col(v)}">${v.toFixed(1)}</td>`).join("")}</tr>`).join("") + "</table>";
+}
+
+function labNotes(E) {
+  const names = { coverage_total: "해법 요소 합계", cards: "회의에 나온 정보", suppression: "말 삼킴", submitted: "제출 수", safety_end: "심리적 안전감" };
+  const out = [];
+  for (const [a, v] of Object.entries(E.effects)) {
+    const sure = Object.keys(names).filter((k) => { const [, lo, hi] = v[SUBG][k]; return lo > 0 || hi < 0; });
+    const nm = LAB.meta.arms[a].name;
+    if (!sure.length) out.push(`<li><b>${esc(nm)}</b>: 기준안과 확실히 구별되는 변화 없음.</li>`);
+    else out.push(`<li><b>${esc(nm)}</b>: ` + sure.map((k) => { const d = v[SUBG][k][0]; return `${names[k]} ${d > 0 ? "증가" : "감소"}(${d > 0 ? "+" : ""}${fx(d, k)})`; }).join(", ") + ".</li>");
+  }
+  if (E.judges.alpha_coverage != null && E.judges.alpha_coverage < 0.4)
+    out.push(`<li><b>주의</b>: 두 평가 모델의 일치도가 낮습니다(α ${E.judges.alpha_coverage}). gpt-oss는 평균 ${E.judges.mean_cov_gptoss}개, 27B는 ${E.judges.mean_cov_q27}개를 인정해, 해법 요소 결과는 약한 증거입니다. '회의에 나온 정보'는 핵심어로 판정해 더 단단합니다.</li>`);
+  out.push(`<li><b>주의</b>: 안전감 교육의 심리적 안전감 상승 중 +${LAB.meta.params.SAFETY_WORKSHOP}은 시작값 가정에서 옵니다. 그 상승이 말·정보·해법으로 이어졌는지가 실제로 볼 부분입니다.</li>`);
+  return out.join("");
+}
+
+function showEffects() {
+  const E = LAB.effects, a = E.arms, j = E.judges;
+  const nh = E.effects[ARM].hier.coverage_total[3];
+  $("#labDetail").innerHTML = `
+    <div class="dh"><h3>정책 효과</h3></div>
+    <div class="seg small" id="subSeg"><button data-s="all" class="${SUBG === "all" ? "on" : ""}">동아리 20곳 전체</button><button data-s="hier" class="${SUBG === "hier" ? "on" : ""}">직급 섞인 ${nh}곳</button></div>
+    <p style="font-size:12.5px;margin:6px 0 0">점 = 같은 동아리끼리 짝지은 기준안 대비 차이, 선 = 부트스트랩 95% 구간. 초록 = 확실한 개선, 빨강 = 확실한 악화.</p>
+    ${forest(E.effects, "coverage_total", "석 달간 해법 요소 합계 (평가 앙상블)")}
+    ${forest(E.effects, "cards", "회의에 나온 정보 카드 (회의당)")}
+    ${forest(E.effects, "suppression", "말하려다 삼킨 비율")}
+    ${forest(E.effects, "submitted", "제출 수 (3개월)")}
+    ${forest(E.effects, "safety_end", "석 달 뒤 심리적 안전감")}
+    <div class="prop" style="margin-top:14px"><h4>해석</h4><ul style="margin:4px 0 0">${labNotes(E)}</ul></div>
+    <p class="note" style="margin-top:12px">평가 앙상블: gpt-oss-20b + Qwen3.8-27B, 제안 ${j.n}건. 평가자 간 일치도 Krippendorff α — 해법 요소 수 ${j.alpha_coverage}, 점수 ${j.alpha_score} (평균 포함 요소 ${j.mean_cov_gptoss} vs ${j.mean_cov_q27}).</p>
+    <h4 style="margin:18px 0 6px;font-size:14px">2막 · 대표가 얼마나 위임하면 빨라지나</h4>
+    <p style="font-size:12.5px;margin:0 0 6px">대표 집중형 프로젝트 ${LAB.sweep.n_projects}개 × 반복 ${LAB.sweep.reps}회의 평균 소요 근무일. 행 = 대표 판단을 PM에게 넘긴 비율, 열 = 대표가 이 일에 쓰는 하루 시간(다른 일정 확률 35%).</p>
+    ${heat(LAB.sweep)}
+    <div class="log" id="labLog"></div>`;
+  $$("#subSeg button").forEach((b) => (b.onclick = () => { SUBG = b.dataset.s; showEffects(); }));
+}
+
+async function playLab(mi = 0) {
+  const my = ++playToken;
+  seatLab(mi);
+  $("#labPlayer").hidden = false;
+  $("#labTopics").innerHTML = D.topics.map((t, i) => `<button class="${i === mi ? "on" : ""}" data-i="${i}">${t.month}</button>`).join("");
+  $$("#labTopics button").forEach((b) => (b.onclick = () => playLab(+b.dataset.i)));
+  const L = labMeet("base", mi), R = labMeet(ARM, mi);
+  const gr = LAB.groups.find((x) => x.id === LABG);
+  const idx = Object.fromEntries(gr.members.map((p, j) => [p, j]));
+  W.flyCamera([0, 7.6, 9.2], [0, 0.8, 0.4], 1.4);
+  labLabels();
+  showEffects();
+  const log = $("#labLog");
+  const topic = D.topics[mi];
+  log.insertAdjacentHTML("beforeend", `<h4 style="margin:16px 0 6px;font-size:14px">${topic.month} · ${esc(topic.title)}</h4>
+    <div class="vs"><div class="col"><h5>기준안</h5><div id="vsL"></div></div><div class="col"><h5>${esc(LAB.meta.arms[ARM].name)}</h5><div id="vsR"></div></div></div>`);
+  if (R.board && R.board.length) {
+    $("#vsR").insertAdjacentHTML("beforeend", `<div class="ln"><div class="who"><b>익명 게시판</b><span class="chip gold">${R.board.length}건</span></div>${R.board.map((b) => "· " + esc(b.text)).join("<br>")}</div>`);
+    W.label(`📌 익명 게시판 ${R.board.length}건`, [LAB_T.R.x, 2.2, LAB_T.R.z], "l3 light").tag = "tmp";
+    await sleep(2500 / +$("#labSpeed").value);
+  }
+  const n = Math.max(L.turns.length, R.turns.length);
+  const bub = { L: [], R: [] };
+  for (let i = 0; i < n; i++) {
+    if (my !== playToken) return;
+    for (const [k, M, ci] of [["L", L, 0], ["R", R, 1]]) {
+      bub[k].forEach((b) => W.removeLabel(b)); bub[k] = [];
+      const t = M.turns[i];
+      labCrowds[ci].clearGlow();
+      if (!t) continue;
+      const j = idx[t.pid], c = labCrowds[ci];
+      c.clearPoses("none");
+      if (t.invited) c.setPose(j, "raise");
+      if (t.suppressed) c.setPose(j, "down");
+      else if (t.react_to && idx[t.react_to] !== undefined && ["동의", "보완"].includes(t.said_as)) c.setPose(idx[t.react_to], "nod");
+      labCrowds[ci].setGlow(k + j, t.invited ? 0 : 1);
+      if (t.invited) setTimeout(() => { c.setPose(j, "idle"); c.setGlow(k + j, 1); }, 1200);
+      const p = c.pos[j];
+      if (t.suppressed) bub[k].push(W.label(`<div class="bw">${esc(t.name)} 속마음 · 말하지 않음</div>${esc(t.inner)}`, [p.x, 2.9, p.z], "thought held"));
+      bub[k].push(W.label(`<div class="bw">${esc(t.title)} ${esc(t.name)}${t.invited ? " · 진행자 초대" : ""}</div>${esc(t.text.slice(0, 120))}${t.text.length > 120 ? "…" : ""}`, [p.x, 2.0, p.z], "bubble" + (t.suppressed ? " press" : "")));
+      $(k === "L" ? "#vsL" : "#vsR").insertAdjacentHTML("beforeend", `<div class="ln ${t.suppressed ? "pressure" : ""}"><div class="who"><b>${esc(t.name)}</b>${t.suppressed ? '<span class="chip warn">삼킴</span>' : ""}${t.invited ? '<span class="chip gold">초대</span>' : ""}${(t.new_cards || []).map((c2) => `<span class="chip gold">${cardName(c2)}</span>`).join("")}</div>${t.inner ? `<div class="inner">${esc(t.inner)}</div>` : ""}${esc(t.text)}</div>`);
+      for (const c2 of t.new_cards || []) W.fly([p.x, 1.8, p.z], [LAB_T[k].x, 0.85, LAB_T[k].z], "#f59e0b", 0.8, 0.8, 1);
+    }
+    $("#labFill").style.width = ((i + 1) / n) * 100 + "%";
+    await sleep(4200 / +$("#labSpeed").value);
+  }
+  if (my !== playToken) return;
+  ["L", "R"].forEach((k) => bub[k].forEach((b) => W.removeLabel(b)));
+  labCrowds.forEach((c) => c.clearGlow());
+  const sum = (M) => M.proposal.submit ? `<div class="prop"><h4>${esc(M.proposal.title)}</h4><div style="font-size:12px;color:var(--tx2)">${esc(M.proposal.summary)}</div>
+      <div class="cards">${(M.surfaced || []).map((c2) => `<span class="card on">${cardName(c2)}</span>`).join("")}</div>
+      <p style="font-size:12px;margin:6px 0 0">해법 요소 ${M.proposal.judges ? Object.values(M.proposal.judges).map((j) => j.covered.length).join(" / ") : "–"} (gpt-oss / 27B)</p></div>`
+    : `<div class="prop" style="border-color:rgba(251,113,133,.4)"><h4>미제출</h4><div style="font-size:12px;color:var(--tx2)">${esc(M.proposal.reason || "")}</div></div>`;
+  $("#vsL").insertAdjacentHTML("beforeend", sum(L));
+  $("#vsR").insertAdjacentHTML("beforeend", sum(R));
+  $("#vsR").lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  await sleep(6000 / +$("#labSpeed").value);
+  if (my === playToken && mi < D.topics.length - 1) playLab(mi + 1);
 }
 
 // ------------------------------------------------------------------ constellation

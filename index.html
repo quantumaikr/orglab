@@ -25,6 +25,7 @@
     <button data-ch="prologue" class="on">프롤로그</button>
     <button data-ch="act1">1막 · 2009 재현</button>
     <button data-ch="act2">2막 · H3Lab 2026</button>
+    <button data-ch="lab">정책 실험실</button>
     <button data-ch="stars">아이디어 성좌</button>
     <button data-ch="results">결과</button>
     <button data-ch="engine">엔진룸</button>
@@ -94,6 +95,25 @@
   <div class="player" id="a2Player" hidden>
     <div class="ptrack"><div class="pfill" id="a2Fill"></div></div>
     <span class="pmeta" id="a2Meta"></span>
+  </div>
+</section>
+
+<!-- policy lab -->
+<section id="lab" class="chapter">
+  <aside class="panel left">
+    <p class="eyebrow">정책 실험실 · 같은 사람, 다른 규칙</p>
+    <h2>어떻게 하면<br>말을 <em>꺼내게</em> 할까</h2>
+    <p>같은 동아리 20곳, 같은 사람, 같은 참석자에게 회의 규칙만 바꿔 석 달씩 다시 돌렸습니다. 왼쪽 탁자는 기준안, 오른쪽은 선택한 정책입니다.</p>
+    <div class="seg col" id="armSeg"></div>
+    <p class="note" id="armDesc"></p>
+    <label class="fld">동아리 <select id="labClub"></select></label>
+    <div class="row gap" style="margin-top:10px"><button class="btn small" id="labPlay">나란히 재생 ▶</button></div>
+  </aside>
+  <aside class="panel right" id="labDetail"></aside>
+  <div class="player" id="labPlayer" hidden>
+    <div class="ptrack"><div class="pfill" id="labFill"></div></div>
+    <div class="ptopics" id="labTopics"></div>
+    <select id="labSpeed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
   </div>
 </section>
 

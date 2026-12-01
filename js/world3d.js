@@ -257,8 +257,19 @@ export class World {
 
   // ---------- loop ----------
   start() {
+    this.renderer.info.autoReset = false;
+    let acc = 0, frames = 0, last = performance.now();
     const loop = () => {
       requestAnimationFrame(loop);
+      // adaptive resolution: if the last ~2 s averaged under ~40 fps, step the pixel ratio down (never below 1)
+      const pnow = performance.now(); acc += pnow - last; last = pnow; frames++;
+      if (acc > 2000) {
+        const fps = (frames * 1000) / acc, pr = this.renderer.getPixelRatio();
+        if (fps < 40 && pr > 1) { this.renderer.setPixelRatio(Math.max(1, pr - 0.25)); this.resize(); }
+        else if (fps > 57 && pr < Math.min(devicePixelRatio, 1.75)) { this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75, pr + 0.25)); this.resize(); }
+        this.fps = Math.round(fps); acc = 0; frames = 0;
+      }
+      this.renderer.info.reset();
       const t = this.clock.getElapsedTime();
       const now = t;
       this.tweens = this.tweens.filter((tw) => {
