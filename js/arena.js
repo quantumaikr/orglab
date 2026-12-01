@@ -52,9 +52,9 @@ function bars(items, max = 100) {
 
 export function renderArena(root, A) {
   const S = A.sets, keys = ["team_vote+rule", "qwen36a3b+rule", "qwen38_27b+rule", "gptoss20b+rule", "midm_mini+rule", "midm_civ1", "midm_civ2"];
-  const row = (k) => { const v = S.val[k], f = S.far[k], f2 = S.far2 && S.far2[k], t = S.test && S.test[k]; if (!v && !f) return "";
+  const row = (k) => { const v = S.val[k], f = S.far[k], f2 = S.far2 && S.far2[k], f3 = S.far3 && S.far3[k], t = S.test && S.test[k]; if (!v && !f) return "";
     const c = (o, m) => (o && o[m] != null ? o[m].toFixed(1) : "–");
-    return `<tr><td>${esc(SYS_NAME[k] || k)}</td><td>${c(v, "D1_layers")}</td><td><b>${c(v, "D3_grade")}</b></td><td>${c(f, "D1_layers")}</td><td>${c(f, "W_cracks")}</td><td><b>${c(f, "D3_grade")}</b></td><td>${c(f2, "W_cracks")}</td><td><b>${c(f2, "D3_grade")}</b></td><td><b>${c(t, "D3_grade")}</b></td></tr>`; };
+    return `<tr><td>${esc(SYS_NAME[k] || k)}</td><td>${c(v, "D1_layers")}</td><td><b>${c(v, "D3_grade")}</b></td><td>${c(f, "D1_layers")}</td><td>${c(f, "W_cracks")}</td><td><b>${c(f, "D3_grade")}</b></td><td><b>${c(f2, "D3_grade")}</b></td><td><b>${c(f3, "D3_grade")}</b></td><td><b>${c(t, "D3_grade")}</b></td></tr>`; };
   const g = (set, k) => (S[set] && S[set][k] ? S[set][k].D3_grade : 0);
   root.innerHTML = `
   <p class="eyebrow">아레나 · 고객 과제로 자라는 언어모델</p>
@@ -75,9 +75,9 @@ export function renderArena(root, A) {
   <p class="note" id="dwgNote"></p>
 
   <h3>점수표 <span style="font-size:13px;color:var(--tx3)">(D1 레이어 · W 균열폭 · D3 부재 상태등급, %)</span></h3>
-  <div class="box"><table class="t"><tr><th>시스템</th><th>val D1</th><th>val D3</th><th>먼 시험 D1</th><th>먼 시험 W</th><th>먼 시험 D3</th><th>먼 시험2 W</th><th>먼 시험2 D3</th><th>봉인 test D3</th></tr>
+  <div class="box"><table class="t"><tr><th>시스템</th><th>val D1</th><th>val D3</th><th>먼 시험 D1</th><th>먼 시험 W</th><th>먼 시험 D3</th><th>먼 시험2 D3</th><th>먼 시험3 D3</th><th>봉인 test D3</th></tr>
     ${keys.map(row).join("")}</table>
-    <p style="font-size:12.5px;margin:10px 0 0">val = 개발에 쓰지 않은 같은 관행의 도면 30장 · 먼 시험 = 학습에 없던 명명·주기·지시선·부재명·cm 단위 40장 · 먼 시험2 = 여기에 실제 CAD 습관(서식 코드 MTEXT, 블록 기호)까지 40장 · 봉인 test = 반복 11에서 한 번만 연 40장(그 뒤 개선은 먼 시험으로만 확인).</p>
+    <p style="font-size:12.5px;margin:10px 0 0">val = 개발에 쓰지 않은 같은 관행의 도면 30장 · 먼 시험 = 학습에 없던 명명·주기·지시선·부재명·cm 단위 40장 · 먼 시험2 = 여기에 실제 CAD 습관(서식 코드 MTEXT, 블록 기호)까지 40장 · 먼 시험3 = 여기에 도형 종류 다양성(LINE 4개로 그린 부재, LINE 연결·구형 POLYLINE 균열, 해치만 칠한 손상 면적)까지 40장 · 봉인 test = 반복 11에서 한 번만 연 40장(그 뒤 개선은 먼 시험으로만 확인).</p>
     <p style="margin:12px 0 0"><a class="paperlink" href="data/sample_report.html" target="_blank">📄 고객용 판독 보고서 예시 (먼 시험2 도면 1장, Mi:dm Mini + 아레나 v2)</a></p></div>
 
   <h3>작은 모델의 성장 — Mi:dm 2.0 Mini (2.3B, 국산, 미니 PC 등급)</h3>
