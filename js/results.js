@@ -95,7 +95,7 @@ export function renderResults(root, D) {
       ${scatter(pe, { xl: "동료 점수", yl: "전문가 점수" })}</div>
   </div>
 
-  <div class="box" style="margin-top:14px"><h4>원 논문(2009)과 비교</h4>
+  <div class="box" style="margin-top:14px"><h4>원 논문(2009)과 비교 <a class="paperlink" style="margin-left:8px" href="paper/kjpa_47_4_109_135.pdf" download>📄 논문 PDF</a></h4>
     <table class="t"><tr><th>항목</th><th>원 논문 (실제 46개 동아리, 자기선택)</th><th>이 시뮬레이션 (무작위 배정)</th></tr>
       <tr><td>수평 다양성</td><td>성과와 부(−) 관계 (t −2.0)</td><td>Y ${sign(reg.Y.beta[1], reg.Y.t[1])}</td></tr>
       <tr><td>직급 다양성</td><td>부(−) 경향 (p 0.08)</td><td>Y ${sign(reg.Y.beta[2], reg.Y.t[2])}</td></tr>
