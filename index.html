@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>조직은 마음대로 되는가 · H3Lab Org Lab</title>
+<meta name="description" content="로컬 AI 모델 7종으로 다시 해 본 2009년 조직 다양성 연구와 H3Lab 전문팀 연합 구조 실험">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+
+<header id="top">
+  <div class="brand"><span class="mark"></span><b>H3Lab</b><span class="sub">ORG·LAB</span></div>
+  <nav id="chapters">
+    <button data-ch="prologue" class="on">프롤로그</button>
+    <button data-ch="act1">1막 · 2009 재현</button>
+    <button data-ch="act2">2막 · H3Lab 2026</button>
+    <button data-ch="stars">아이디어 성좌</button>
+    <button data-ch="results">결과</button>
+    <button data-ch="engine">엔진룸</button>
+  </nav>
+  <div class="live"><i></i><span id="liveText">PC2 · RTX 5070 Ti · 로컬 모델 7종</span></div>
+</header>
+
+<!-- prologue -->
+<section id="prologue" class="chapter on">
+  <div class="hero">
+    <p class="eyebrow">AI 사고 실험 · 2009 → 2026</p>
+    <h1>조직은<br><em>마음대로</em> 되는가</h1>
+    <p class="lead">2009년의 한 연구는 공공기관 학습동아리 46곳의 구성과 성과를 분석했습니다. 다양하게 섞으면 더 잘할 것이라는 가설은
+      <q>빗나갔습니다.</q> 성과를 가른 것은 구성보다 활동이었습니다.</p>
+    <p class="lead dim">2026년, 우리는 같은 질문을 <b id="nPeople">120</b>명의 AI 직원과 <b>7</b>개의 로컬 언어모델로 다시 던졌습니다.
+      외부 API는 한 번도 부르지 않았습니다.</p>
+    <div class="cta">
+      <button class="btn primary" data-go="act1">실험 시작 <span>→</span></button>
+      <button class="btn ghost" data-go="engine">어떻게 만들었나</button>
+    </div>
+    <div class="kpis" id="heroKpis"></div>
+  </div>
+  <footer class="cite">원 연구: 이창길·정락현(2009). 「가상공간 내 소규모집단 구성의 다양성과 집단성과」, 『행정논총』 47(4), 109–135.
+    본 사이트의 모든 인물·기관·대화는 AI가 만든 가상입니다.</footer>
+</section>
+
+<!-- act 1 -->
+<section id="act1" class="chapter">
+  <aside class="panel left" id="a1Intro">
+    <p class="eyebrow">1막 · 한빛도시공사(가상)</p>
+    <h2>같은 사람, 다른 구성</h2>
+    <p>원 논문은 사람들이 스스로 모인 동아리를 관찰했습니다. 그래서 <b>"원래 열심인 사람들이 모였는가"</b>를 가릴 수 없었습니다.
+      여기서는 120명을 <b>무작위로 5가지 구성</b>에 배정하고, 석 달 동안 세 가지 주제로 회의하게 했습니다.</p>
+    <div class="legend" id="condLegend"></div>
+    <p class="note">각 주제에는 부서마다 다른 <b>정보 카드</b>가 있습니다. 좋은 해법은 서로 다른 부서의 카드를 합쳐야 나옵니다(숨은 정보 과제).
+      위계 압력과 친숙도는 규칙으로 정해 기록합니다.</p>
+    <div class="row gap">
+      <button class="btn small" id="btnForm">동아리 편성 ▶</button>
+      <button class="btn small ghost" id="btnFloor">사옥으로</button>
+    </div>
+  </aside>
+  <aside class="panel right" id="a1Detail">
+    <div class="empty">공중의 회의실(동아리)을 클릭하면 회의를 재생합니다.</div>
+  </aside>
+  <div class="player" id="a1Player" hidden>
+    <button class="pbtn" id="a1Play">❚❚</button>
+    <div class="ptrack"><div class="pfill" id="a1Fill"></div></div>
+    <div class="ptopics" id="a1Topics"></div>
+    <select id="a1Speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+  </div>
+</section>
+
+<!-- act 2 -->
+<section id="act2" class="chapter">
+  <aside class="panel left">
+    <p class="eyebrow">2막 · H3Lab 2026</p>
+    <h2>전문성은 각자의 팀에서 자라고<br>성과는 <em>함께</em> 만든다</h2>
+    <p>같은 고객 과제를 세 가지 조직 구조로 풀게 했습니다. 고객은 질문받지 않은 사정은 먼저 말하지 않습니다.</p>
+    <div class="seg" id="structSeg"></div>
+    <p class="note" id="structDesc"></p>
+    <div class="seg small" id="clientSeg"></div>
+    <div class="row gap"><button class="btn small" id="a2Play">프로젝트 재생 ▶</button></div>
+  </aside>
+  <aside class="panel right" id="a2Detail"></aside>
+  <div class="player" id="a2Player" hidden>
+    <div class="ptrack"><div class="pfill" id="a2Fill"></div></div>
+    <span class="pmeta" id="a2Meta"></span>
+  </div>
+</section>
+
+<!-- constellation -->
+<section id="stars" class="chapter">
+  <aside class="panel left">
+    <p class="eyebrow">아이디어 성좌</p>
+    <h2>모든 제안의 의미 지도</h2>
+    <p>Qwen3-4B 임베딩으로 모든 제안서를 의미 공간에 놓고 3차원으로 접었습니다. 가까운 별은 비슷한 생각입니다.
+      크기는 전문가 점수, 색은 구성(1막) 또는 조직 구조(2막)입니다.</p>
+    <div class="legend" id="starLegend"></div>
+    <p class="note">드래그로 회전, 휠로 확대. 별에 마우스를 올리면 제안이 보입니다.</p>
+  </aside>
+  <div id="starTip" class="tip" hidden></div>
+</section>
+
+<!-- results -->
+<section id="results" class="chapter scroll">
+  <div class="sheet" id="resultsSheet"></div>
+</section>
+
+<!-- engine room -->
+<section id="engine" class="chapter">
+  <aside class="panel left wide">
+    <p class="eyebrow">엔진룸 · 모두 로컬</p>
+    <h2>GPU 한 장, 모델 일곱 개</h2>
+    <p>모든 대화·평가·분석은 사무실 PC(RTX 5070 Ti 16 GB 한 장)에서 돌았습니다. 한 번에 한 모델만 올리고, 단계마다 교체했습니다.
+      한 모델이 자기 결과를 채점하지 않도록 생성·분류·평가·분석을 서로 다른 모델에 맡겼습니다.</p>
+    <div id="modelCards" class="mcards"></div>
+  </aside>
+</section>
+
+<div id="loading"><div class="ring"></div><p>가상 조직을 불러오는 중…</p></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
