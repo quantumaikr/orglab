@@ -163,6 +163,23 @@ em { font-style: normal; background: linear-gradient(92deg, #7dd3fc, #a78bfa 55%
 .bubble .bw { font-size: 11px; color: #56617d; margin-bottom: 3px; font-weight: 600; }
 .bubble.press { box-shadow: 0 0 0 2px rgba(251, 113, 133, .6), 0 12px 40px rgba(0, 0, 0, .45); }
 @keyframes pop { from { opacity: 0; transform: translate(-50%, calc(-100% - 4px)) scale(.94); } }
+.thought { position: absolute; transform: translate(-50%, calc(-100% - 10px)); max-width: 260px; white-space: normal; font-size: 12px; line-height: 1.5;
+  padding: 9px 12px; border-radius: 18px; background: rgba(238, 242, 255, .92); color: #3b4469; font-style: italic; border: 1.5px dashed #a5b4fc;
+  box-shadow: 0 10px 30px rgba(0,0,0,.25); pointer-events: none; animation: pop .25s ease both; }
+.thought .bw { font-style: normal; font-size: 10.5px; color: #6366f1; font-weight: 650; margin-bottom: 2px; }
+.thought.held { border-color: #fb7185; background: rgba(255, 241, 242, .95); color: #7f1d1d; }
+.thought.held .bw { color: #e11d48; }
+.inner { font-size: 12px; font-style: italic; color: #a5b4fc; margin: 2px 0 4px; }
+.ln.pressure .inner { color: #fda4af; }
+.mem.absent { opacity: .45; }
+.gauge { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12px; color: var(--tx2); }
+.gauge .gbar { flex: 1; height: 7px; border-radius: 9px; background: rgba(255,255,255,.08); overflow: hidden; }
+.gauge .gbar i { display: block; height: 100%; transition: width .5s ease, background .5s; }
+.gauge b { color: var(--tx); font-variant-numeric: tabular-nums; }
+.l3.light { background: rgba(255, 255, 255, .88); color: #1f2937; border-color: rgba(0, 0, 0, .12); }
+.l3.light.dim { color: #4b5563; }
+body.office .panel, body.office .player { background: rgba(13, 17, 29, .88); border-color: rgba(255,255,255,.08); }
+body.office #top { background: linear-gradient(180deg, rgba(20,22,30,.55), rgba(20,22,30,0)); }
 .tip { position: fixed; z-index: 20; max-width: 320px; padding: 12px 14px; border-radius: 14px; background: var(--glass2); border: 1px solid var(--line2);
   backdrop-filter: blur(14px); font-size: 12.5px; line-height: 1.6; color: var(--tx2); pointer-events: none; }
 .tip b { color: var(--tx); font-size: 14px; display: block; margin-bottom: 4px; }

@@ -181,6 +181,9 @@ export class World {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     s.scale.setScalar(size);
     this.scene.add(s);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.07, size * 0.09), 12, 10), new THREE.MeshBasicMaterial({ color }));
+    s.add(core);
+    core.scale.setScalar(1 / size);
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
     const M = A.clone().lerp(B, 0.5); M.y += arc;
     const curve = new THREE.QuadraticBezierCurve3(A, M, B);
