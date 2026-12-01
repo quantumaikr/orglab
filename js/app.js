@@ -96,7 +96,7 @@ function buildPrologue() {
   const nTok = D.models.reduce((a, m) => a + m.gen_tokens, 0);
   const nTurns = D.meetings.reduce((a, m) => a + m.turns.length, 0);
   $("#nPeople").textContent = D.people.length;
-  $("#heroKpis").innerHTML = [[D.people.length, "AI 직원"], [nTurns.toLocaleString(), "회의 발언"], [nCalls.toLocaleString(), "로컬 모델 호출"], [(nTok / 1000).toFixed(0) + "K", "생성 토큰"]]
+  $("#heroKpis").innerHTML = [[D.people.length, "AI 직원"], [nTurns.toLocaleString(), "회의 발언"], [nCalls.toLocaleString(), "로컬 모델 호출"], [nTok >= 1e6 ? (nTok / 1e6).toFixed(2) + "M" : (nTok / 1000).toFixed(0) + "K", "생성 토큰"]]
     .map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
 }
 
